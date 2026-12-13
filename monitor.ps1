@@ -7,6 +7,16 @@ Write-Host "----------------------"
 $warningThreshold = 80
 $criticalThreshold = 90
 
+# Report configuration
+$reportDirectory = Join-Path $PSScriptRoot "reports"
+$reportPath = Join-Path $reportDirectory "disk_usage.csv"
+
+# Create report directory if it does not exist
+if (-not (Test-Path -LiteralPath $reportDirectory -PathType Container)) {
+    New-Item -ItemType Directory -Path $reportDirectory -ErrorAction Stop |
+    Out-Null
+}
+
 # Get disk information
 $disks = Get-PSDrive -PSProvider FileSystem
 
@@ -41,6 +51,21 @@ foreach ($disk in $disks) {
         $color = "Green"
     }
 
+    # Create report record
+    $record = [PSCustomObject]@{
+        Timestamp    = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+        Disk         = $disk.Name
+        TotalGB      = $totalGB
+        UsedGB       = $usedGB
+        FreeGB       = $freeGB
+        UsagePercent = [Math]::Round($usagePercent, 2)
+        Status       = $status
+    }
+    # Save record to CSV
+    $record | Export-Csv -LiteralPath $reportPath `
+        -Append -NoTypeInformation -Encoding UTF8 -ErrorAction Stop
+  
+
     # Display disk information
     Write-Host "Disk: $($disk.Name)"
     Write-Host "Total Capacity: $totalGB GB"
@@ -52,3 +77,5 @@ foreach ($disk in $disks) {
 
     Write-Host "----------------------"
 }
+Write-Host "Report saved to: $reportPath" -ForegroundColor Cyan
+

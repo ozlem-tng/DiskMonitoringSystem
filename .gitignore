@@ -1,0 +1,8 @@
+# Generated reports
+reports/
+
+# Generated logs
+logs/
+
+# Temporary test files
+test.csv
