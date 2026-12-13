@@ -1,6 +1,16 @@
 # Folder Size Analysis
 
-$path = [Environment]::GetFolderPath('Desktop')
+param(
+    [string]$path = [Environment]::GetFolderPath('Desktop'),
+    [int]$top = 10
+)
+if (-not (Test-Path -LiteralPath $path -PathType Container)) {
+    Write-Error "Directory not found: $path"
+    return
+}
+
+
+$startTime = Get-Date
 
 $folders = Get-ChildItem -LiteralPath $path -Directory
 
@@ -29,4 +39,10 @@ $results = foreach ($folder in $folders) {
 # Sort and display results
 $results |
 Sort-Object -Property SizeBytes -Descending |
-Select-Object -First 10 Name, SizeGB, FileCount
+Select-Object -First $top Name, SizeGB, FileCount
+
+$endTime = Get-Date
+
+$duration = $endTime - $startTime
+
+Write-Host "Scan duration: $([Math]::Round($duration.TotalSeconds, 2)) seconds"
