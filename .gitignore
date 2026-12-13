@@ -6,3 +6,5 @@ logs/
 
 # Temporary test files
 test.csv
+
+test-data/
