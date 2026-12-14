@@ -1,3 +1,8 @@
+# Load logging functions
+. (Join-Path $PSScriptRoot "logger.ps1")
+
+Write-Log -message "Disk monitoring started."
+
 # Disk Monitoring System
 
 Write-Host "Disk Monitoring System"
@@ -51,6 +56,16 @@ foreach ($disk in $disks) {
         $color = "Green"
     }
 
+    # Log disk status
+    $logLevel = switch ($status) {
+        "CRITICAL" { "CRITICAL" }
+        "WARNING" { "WARNING" }
+        default { "INFO" }
+    }
+
+    Write-Log -level $logLevel `
+        -message "Disk $($disk.Name): Usage $([Math]::Round($usagePercent, 2))%, Status: $status"
+
     # Create report record
     $record = [PSCustomObject]@{
         Timestamp    = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
@@ -79,3 +94,4 @@ foreach ($disk in $disks) {
 }
 Write-Host "Report saved to: $reportPath" -ForegroundColor Cyan
 
+Write-Log -message "Disk monitoring completed."
