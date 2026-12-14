@@ -28,18 +28,28 @@ $history = @(
         Where-Object { $_.ScanPath -eq $scanPath }
 )
 
-# Group records by scan ID
-$scans = @($history | Group-Object ScanId)
+# Get scan IDs in chronological insertion order
+$scanIds = @(
+    $history |
+        Select-Object -ExpandProperty ScanId |
+        Select-Object -Unique
+)
 
-if ($scans.Count -lt 2) {
+if ($scanIds.Count -lt 2) {
     Write-Warning "At least two snapshots are required."
     return
 }
 
 # Select latest snapshots
-$previousScan = $scans[-2].Group
-$currentScan = $scans[-1].Group
+$previousScan = @(
+    $history |
+        Where-Object { $_.ScanId -eq $scanIds[-2] }
+)
 
+$currentScan = @(
+    $history |
+        Where-Object { $_.ScanId -eq $scanIds[-1] }
+)
 
 # Create lookup table for previous snapshot
 $previousFolders = @{}

@@ -5,8 +5,7 @@ param(
     [int]$top = 10
 )
 if (-not (Test-Path -LiteralPath $path -PathType Container)) {
-    Write-Error "Directory not found: $path"
-    return
+    throw "Directory not found: $path"
 }
 
 # Report configuration
@@ -25,7 +24,8 @@ $scanPath = (Resolve-Path -LiteralPath $path -ErrorAction Stop).Path
 
 $startTime = Get-Date
 
-$folders = Get-ChildItem -LiteralPath $path -Directory
+$folders = Get-ChildItem -LiteralPath $path `
+    -Directory -ErrorAction Stop
 
 $results = foreach ($folder in $folders) {
 
