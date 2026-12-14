@@ -48,6 +48,13 @@ foreach ($folder in $previousScan) {
     $previousFolders[$folder.Path] = $folder
 }
 
+# Create lookup table for current snapshot
+$currentFolders = @{}
+
+foreach ($folder in $currentScan) {
+    $currentFolders[$folder.Path] = $folder
+}
+
 # Compare folder sizes
 $results = foreach ($folder in $currentScan) {
 
@@ -98,6 +105,28 @@ $results = foreach ($folder in $currentScan) {
         Status = $status
     }
 }
+
+# Detect missing folders
+$missingFolders = foreach ($folder in $previousScan) {
+
+    if (-not $currentFolders.ContainsKey($folder.Path)) {
+
+        $previousSize = [long]$folder.SizeBytes
+
+        [PSCustomObject]@{
+            Name = $folder.Name
+            Path = $folder.Path
+            PreviousMB = [Math]::Round($previousSize / 1MB, 2)
+            CurrentMB = $null
+            GrowthBytes = $null
+            GrowthMB = $null
+            Status = "MISSING"
+        }
+    }
+}
+
+# Combine comparison results
+$results = @($results) + @($missingFolders)
 
 # Display analysis
 Write-Host "Folder Growth Analysis"
