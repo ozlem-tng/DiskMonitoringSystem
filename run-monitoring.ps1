@@ -88,21 +88,19 @@ try {
         & (Join-Path $PSScriptRoot "folder-growth-analysis.ps1") `
             -path $path -top $top
     }
-
-    # Log retention preview
+    # Log retention
     Invoke-MonitoringStep -name "Log Retention" -action {
 
         Remove-OldLogs `
             -logDirectory (Join-Path $PSScriptRoot "logs") `
-            -retentionDays 30 `
-            -preview
+            -retentionDays 30
     }
 
     # CSV report retention
     Invoke-MonitoringStep -name "Report Retention" -action {
 
         & (Join-Path $PSScriptRoot "report-retention.ps1") `
-            -retentionDays 30 -preview
+            -retentionDays 30
     }
 
     Write-Log -message "Central monitoring completed successfully."
