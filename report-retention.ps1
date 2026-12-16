@@ -54,10 +54,16 @@ function Save-FilteredReport {
         }
         else {
             Get-Content -LiteralPath $filePath -TotalCount 1 |
-                Set-Content -LiteralPath $tempPath -Encoding UTF8
+            Set-Content -LiteralPath $tempPath -Encoding UTF8
         }
 
-        [IO.File]::Replace($tempPath, $filePath, $null)
+        $replacementBackup = "$filePath.bak"
+
+        [IO.File]::Replace(
+            $tempPath,
+            $filePath,
+            $replacementBackup
+        )
     }
     finally {
         if (Test-Path -LiteralPath $tempPath) {
