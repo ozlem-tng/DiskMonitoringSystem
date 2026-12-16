@@ -53,34 +53,41 @@ try {
     }
 
     # Folder size analysis
-Invoke-MonitoringStep -name "Folder Analysis" -action {
+    Invoke-MonitoringStep -name "Folder Analysis" -action {
 
-    & (Join-Path $PSScriptRoot "folder-analysis.ps1") `
-        -path $path -top $top
-}
+        & (Join-Path $PSScriptRoot "folder-analysis.ps1") `
+            -path $path -top $top
+    }
 
-# Historical disk analysis
-Invoke-MonitoringStep -name "Historical Disk Analysis" -action {
+    # Historical disk analysis
+    Invoke-MonitoringStep -name "Historical Disk Analysis" -action {
 
-    & (Join-Path $PSScriptRoot "history-analysis.ps1") `
-        -diskName $diskName
-}
+        & (Join-Path $PSScriptRoot "history-analysis.ps1") `
+            -diskName $diskName
+    }
 
-# Folder growth analysis
-Invoke-MonitoringStep -name "Folder Growth Analysis" -action {
+    # Folder growth analysis
+    Invoke-MonitoringStep -name "Folder Growth Analysis" -action {
 
-    & (Join-Path $PSScriptRoot "folder-growth-analysis.ps1") `
-        -path $path -top $top
-}
+        & (Join-Path $PSScriptRoot "folder-growth-analysis.ps1") `
+            -path $path -top $top
+    }
 
-# Log retention preview
-Invoke-MonitoringStep -name "Log Retention" -action {
+    # Log retention preview
+    Invoke-MonitoringStep -name "Log Retention" -action {
 
-    Remove-OldLogs `
-        -logDirectory (Join-Path $PSScriptRoot "logs") `
-        -retentionDays 30 `
-        -preview
-}
+        Remove-OldLogs `
+            -logDirectory (Join-Path $PSScriptRoot "logs") `
+            -retentionDays 30 `
+            -preview
+    }
+
+    # CSV report retention
+    Invoke-MonitoringStep -name "Report Retention" -action {
+
+        & (Join-Path $PSScriptRoot "report-retention.ps1") `
+            -retentionDays 30 -preview
+    }
 
     Write-Log -message "Central monitoring completed successfully."
 }
