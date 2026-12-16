@@ -8,10 +8,10 @@ param(
 )
 
 $reportPath = Join-Path $PSScriptRoot "reports\folder_usage.csv"
+$scanReportPath = Join-Path $PSScriptRoot "reports\folder_scans.csv"
 
-if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) {
-    Write-Error "Folder report not found."
-    return
+if (-not (Test-Path -LiteralPath $scanReportPath -PathType Leaf)) {
+    throw "Scan metadata report not found."
 }
 
 if (-not (Test-Path -LiteralPath $path -PathType Container)) {
@@ -22,34 +22,55 @@ if (-not (Test-Path -LiteralPath $path -PathType Container)) {
 $scanPath = (Resolve-Path -LiteralPath $path).Path
 
 
-# Read historical folder records
-$history = @(
-    Import-Csv -LiteralPath $reportPath |
-        Where-Object { $_.ScanPath -eq $scanPath }
+# Read scan metadata
+$scanHistory = @(
+    Import-Csv -LiteralPath $scanReportPath -ErrorAction Stop |
+    Where-Object { $_.ScanPath -eq $scanPath }
 )
 
-# Get scan IDs in chronological insertion order
-$scanIds = @(
-    $history |
-        Select-Object -ExpandProperty ScanId |
-        Select-Object -Unique
-)
-
-if ($scanIds.Count -lt 2) {
+# Check snapshot count
+if ($scanHistory.Count -lt 2) {
     Write-Warning "At least two snapshots are required."
     return
 }
 
-# Select latest snapshots
+# Select latest scan metadata
+$previousMetadata = $scanHistory[-2]
+$currentMetadata = $scanHistory[-1]
+
+# Read folder measurements
+$history = @()
+
+if (Test-Path -LiteralPath $reportPath -PathType Leaf) {
+    $history = @(
+        Import-Csv -LiteralPath $reportPath -ErrorAction Stop |
+        Where-Object { $_.ScanPath -eq $scanPath }
+    )
+}
+
+# Select previous snapshot
 $previousScan = @(
     $history |
-        Where-Object { $_.ScanId -eq $scanIds[-2] }
+    Where-Object {
+        $_.ScanId -eq $previousMetadata.ScanId
+    }
 )
 
+# Select current snapshot
 $currentScan = @(
     $history |
-        Where-Object { $_.ScanId -eq $scanIds[-1] }
+    Where-Object {
+        $_.ScanId -eq $currentMetadata.ScanId
+    }
 )
+
+# Validate snapshot integrity
+if (
+    $previousScan.Count -ne [int]$previousMetadata.FolderCount -or
+    $currentScan.Count -ne [int]$currentMetadata.FolderCount
+) {
+    throw "Snapshot data integrity check failed."
+}
 
 # Create lookup table for previous snapshot
 $previousFolders = @{}
@@ -106,13 +127,13 @@ $results = foreach ($folder in $currentScan) {
     }
 
     [PSCustomObject]@{
-        Name = $folder.Name
-        Path = $folder.Path
-        PreviousMB = [Math]::Round($previousSize / 1MB, 2)
-        CurrentMB = [Math]::Round($currentSize / 1MB, 2)
+        Name        = $folder.Name
+        Path        = $folder.Path
+        PreviousMB  = [Math]::Round($previousSize / 1MB, 2)
+        CurrentMB   = [Math]::Round($currentSize / 1MB, 2)
         GrowthBytes = $difference
-        GrowthMB = [Math]::Round($difference / 1MB, 2)
-        Status = $status
+        GrowthMB    = [Math]::Round($difference / 1MB, 2)
+        Status      = $status
     }
 }
 
@@ -123,31 +144,44 @@ $missingFolders = foreach ($folder in $previousScan) {
 
         $previousSize = [long]$folder.SizeBytes
 
+        if (
+            $previousMetadata.Status -ne "COMPLETED" -or
+            $currentMetadata.Status -ne "COMPLETED"
+        ) {
+            $missingStatus = "INCOMPLETE"
+        }
+        else {
+            $missingStatus = "MISSING"
+        }
+
         [PSCustomObject]@{
-            Name = $folder.Name
-            Path = $folder.Path
-            PreviousMB = [Math]::Round($previousSize / 1MB, 2)
-            CurrentMB = $null
+            Name        = $folder.Name
+            Path        = $folder.Path
+            PreviousMB  = [Math]::Round($previousSize / 1MB, 2)
+            CurrentMB   = $null
             GrowthBytes = $null
-            GrowthMB = $null
-            Status = "MISSING"
+            GrowthMB    = $null
+            Status      = $missingStatus        
         }
     }
 }
 
 # Combine comparison results
-$results = @($results) + @($missingFolders)
+$results = @(
+    $results
+    $missingFolders
+) | Where-Object { $null -ne $_ }
 
 # Display analysis
 Write-Host "Folder Growth Analysis"
 Write-Host "------------------------------"
 Write-Host "Scan path: $scanPath"
-Write-Host "Previous scan: $($previousScan[0].Timestamp)"
-Write-Host "Current scan: $($currentScan[0].Timestamp)"
+Write-Host "Previous scan: $($previousMetadata.Timestamp)"
+Write-Host "Current scan: $($currentMetadata.Timestamp)"
 Write-Host "------------------------------"
 
 $results |
-    Sort-Object -Property GrowthBytes -Descending |
-    Select-Object -First $top Name, PreviousMB,
-        CurrentMB, GrowthMB, Status |
-    Format-Table -AutoSize
+Sort-Object -Property GrowthBytes -Descending |
+Select-Object -First $top Name, PreviousMB,
+CurrentMB, GrowthMB, Status |
+Format-Table -AutoSize
