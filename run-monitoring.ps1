@@ -12,29 +12,35 @@ param(
 # Load logging functions
 . (Join-Path $PSScriptRoot "logger.ps1")
 
-$startTime = Get-Date
+# Start execution timer
+$stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+
+
+$mutex = [System.Threading.Mutex]::new(
+    $false,
+    "Global\DiskMonitoringSystem"
+)
+
+$lockAcquired = $false
 
 
 function Invoke-MonitoringStep {
-
     param(
         [string]$name,
-
         [scriptblock]$action
     )
 
-    Write-Host "`nRunning: $name" -ForegroundColor Cyan
+    $ErrorActionPreference = "Stop"
 
+    Write-Host "`nRunning: $name" -ForegroundColor Cyan
     Write-Log -message "Step started: $name"
 
     try {
-
         & $action
 
         Write-Log -message "Step completed: $name"
     }
     catch {
-
         Write-Log -level ERROR `
             -message "Step failed: $name - $($_.Exception.Message)"
 
@@ -42,8 +48,18 @@ function Invoke-MonitoringStep {
     }
 }
 
-
 try {
+    try {
+        $lockAcquired = $mutex.WaitOne(0)
+    }
+    catch [System.Threading.AbandonedMutexException] {
+        $lockAcquired = $true
+    }
+
+    if (-not $lockAcquired) {
+        Write-Warning "Monitoring is already running."
+        return
+    }
 
     Write-Log -message "Central monitoring started."
 
@@ -99,12 +115,25 @@ catch {
     throw
 }
 finally {
+    try {
+        if ($lockAcquired) {
 
-    $duration = (Get-Date) - $startTime
+            $stopwatch.Stop()
 
-    $seconds = [Math]::Round($duration.TotalSeconds, 2)
+            $seconds = [Math]::Round(
+                $stopwatch.Elapsed.TotalSeconds, 2
+            )
 
-    Write-Log -message "Total execution duration: $seconds seconds."
+            Write-Log -message "Total execution duration: $seconds seconds."
 
-    Write-Host "`nTotal execution duration: $seconds seconds"
+            Write-Host "`nTotal execution duration: $seconds seconds"
+        }
+    }
+    finally {
+        if ($lockAcquired) {
+            $mutex.ReleaseMutex()
+        }
+
+        $mutex.Dispose()
+    }
 }
